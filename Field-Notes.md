@@ -43,4 +43,4 @@ Observed at every five-minute run, with all containers pinned at 100%. Reported 
 
 ## Logging to file does not work
 
-The configured log file stayed empty while the journal had the output. Reported in [#20](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/20). Current logging behaviour, including the rotating JSON metrics log, is documented in the [logging guide](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/logging.md).
+The configured log file stayed empty while the journal had the output. Reported in [#20](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/20). Current logging behaviour, including the rotating JSON metrics log, is documented in the [logging guide](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/logging).

@@ -22,6 +22,10 @@ The README lists what the daemon is meant to do. This page says what it does tod
 
 The shared theme is silence: a tier that looks correctly configured produces no pinning and, in most cases, no error. If you have `cpu_pinning` set in a tier today, assume it is not in effect, and be aware of [#78](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/78) before writing an explicit range by hand.
 
+Two practical notes. `Command failed (rc=1)` once per cycle on a non-Intel host is this and nothing else: the detection shell loop exits 1 when its glob matches nothing. And to check what was left behind on containers you had pinned, `grep -n 'cpuset' /etc/pve/lxc/*.conf`: a `cpuset.cpus` line appearing after a `[snapshot-name]` header is inert, and one fused onto the end of another key is [#77](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/77) case 3.
+
+The full advisory, including what to do now, is [discussion #81](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/discussions/81). [#76](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/pull/76) is open against [#75](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/75) and adds the L3 and NUMA groupings the kernel exposes on every host; the write path in [#77](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/77) has to be fixed before pinning can be trusted on any CPU, Intel included.
+
 ## Experimental: horizontal scaling
 
 Container cloning is labelled experimental in the README, and the tracker shows why. Two defects found by inspection rather than by users, both fixed, both the kind that produce a working-looking group:
@@ -33,6 +37,6 @@ Treat it as a preview: pilot it, watch what it creates, and do not put it in fro
 
 ## In flight: autoscaling groups
 
-A larger redesign is being built in the open, tracked as ASG-1 to ASG-14 ([#56](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/56) to [#69](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/69)): a proper backend abstraction, node placement, instance lifecycle, health checks and readiness gates, replacement of unhealthy instances, and a controller loop. The design note is in [`docs/design/asg-horizontal-scaling.md`](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/design/asg-horizontal-scaling.md).
+A larger redesign is being built in the open, tracked as ASG-1 to ASG-14 ([#56](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/56) to [#69](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/69)): a proper backend abstraction, node placement, instance lifecycle, health checks and readiness gates, replacement of unhealthy instances, and a controller loop. The design note is in [`docs/design/asg-horizontal-scaling.md`](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/design/asg-horizontal-scaling).
 
 Nothing to configure yet. It is listed here so that "when will horizontal scaling be solid" has a visible answer.

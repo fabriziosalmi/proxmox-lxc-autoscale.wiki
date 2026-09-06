@@ -6,9 +6,9 @@ This wiki is the operational companion to the [documentation site](https://fabri
 
 ## Reference material lives on the docs site
 
-- **[Getting started](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/getting-started.md)**, **[Docker](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/docker.md)**, **[service management](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/service-management.md)**
-- **[Configuration](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/configuration.md)**, **[tiers](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/tiers.md)**, **[defaults](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/reference/defaults.md)**
-- **[Troubleshooting](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/troubleshooting.md)**, **[logging](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/logging.md)**, **[security](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/security.md)**
+- **[Getting started](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/getting-started)**, **[Docker](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/docker)**, **[service management](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/service-management)**
+- **[Configuration](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/configuration)**, **[tiers](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/tiers)**, **[defaults](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/reference/defaults)**
+- **[Troubleshooting](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/troubleshooting)**, **[logging](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/logging)**, **[security](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/security)**
 
 ## In this wiki
 
@@ -16,6 +16,10 @@ This wiki is the operational companion to the [documentation site](https://fabri
 - **[How usage is measured](How-Usage-Is-Measured)**: cgroup accounting, the LXCFS fallback, and why the daemon's numbers can disagree with the Proxmox web UI. Most reports in this tracker start here.
 - **[Field notes](Field-Notes)**: closed reports, the cause each turned out to have, and what it means for you.
 - **[FAQ](FAQ)**: scope, the sibling projects, and what "experimental" means in practice.
+
+## Asking a question
+
+[Q&A](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/discussions/82) covers the four things worth checking before posting. If you use `cpu_pinning`, read the [advisory](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/discussions/81) first.
 
 ## If you are installing today
 

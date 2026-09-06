@@ -14,7 +14,7 @@ No. Metrics are file reads on the host, and scaling goes through `pct` or the RE
 
 ### Can I use it without giving it root on the host?
 
-Partly. The API backend supports a Proxmox token, and the Docker image can run as a non-root user in API-only mode. Local and SSH execution drive `pct` and need the privileges `pct` needs. The [security guide](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/security.md) is the authority here; note that config values support `${ENV_VAR}` expansion so secrets need not sit in the file, and that secrets are masked in log output.
+Partly. The API backend supports a Proxmox token, and the Docker image can run as a non-root user in API-only mode. Local and SSH execution drive `pct` and need the privileges `pct` needs. The [security guide](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/security) is the authority here; note that config values support `${ENV_VAR}` expansion so secrets need not sit in the file, and that secrets are masked in log output.
 
 ### Is CPU pinning usable?
 
@@ -26,7 +26,7 @@ That it can create containers and that its defects tend to be structural rather 
 
 ### What is boost and revert mode?
 
-A temporary resource boost that reverts automatically after a configured duration, for known short spikes, instead of leaving the container permanently larger. Configuration is in the [guide](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/docs/guide/configuration.md).
+A temporary resource boost that reverts automatically after a configured duration, for known short spikes, instead of leaving the container permanently larger. Configuration is in the [guide](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/configuration).
 
 ### It is installed and nothing scales
 
