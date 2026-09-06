@@ -1,0 +1,1 @@
+LXC AutoScale · [README](https://github.com/fabriziosalmi/proxmox-lxc-autoscale#readme) · [Documentation](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/) · [Releases](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/releases) · [Report a bug](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/new)
