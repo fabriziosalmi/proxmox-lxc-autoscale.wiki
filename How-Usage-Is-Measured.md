@@ -29,13 +29,35 @@ The raw cgroup counter, `memory.current` on v2 and `memory.usage_in_bytes` on v1
 
 Acting on that raw number produced exactly what you would expect: containers that never scaled down despite being below the lower threshold, and containers scaled back up right after an operator had manually scaled them down. Reported with a correct diagnosis in [#51](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/51) and fixed by excluding the reclaimable portion.
 
+### The second half of the trap, fixed in 2.0.3
+
+The first fix subtracted the whole file-backed total. On cgroup v2 that total
+includes **shared memory**: tmpfs, `/dev/shm`, shm segments. Shared memory is
+swap-backed, so on a container with no swap the kernel cannot reclaim it at all,
+and discounting it reports an almost-full container as empty.
+
+Measured on a 512 MB container holding 200 MB in `/dev/shm`: genuinely 39.9%
+full, reported as **0.41%**. The daemon shrank it to its floor, the workload
+asked for another 60 MB, and the kernel OOM-killed a process inside it while the
+daemon still reported under one percent. It could not recover, because by its own
+measurement there was nothing to relieve.
+
+From **2.0.3** only `file` minus `shmem` is subtracted. If you are on 2.0.2,
+upgrade, or set `memory_exclude_cache: false` to fall back to the pre-2.0.2
+accounting, in which containers never scale down. That is the opposite failure
+and the safe one.
+
+The workloads affected are ordinary: `/run` is tmpfs in every systemd container,
+PostgreSQL's shared buffers are shared memory, and Redis, Chrome and most build
+systems use `/dev/shm`.
+
 The same class of mistake, at the host level, is what [#38](https://github.com/fabriziosalmi/proxmox-vm-autoscale/issues/38) was in the VM sibling project. If you are comparing numbers, be sure you know whether each side counts cache.
 
 ## When the daemon disagrees with the Proxmox UI
 
 Check in this order:
 
-1. **Which method is in use.** cgroup accounting agrees with the web UI. The `/proc/stat` fallback without LXCFS `-l` does not, and the load-average estimate is not meant to.
+1. **Which method is in use.** cgroup accounting agrees with the web UI for CPU. For **memory it deliberately no longer does** from 2.0.3: the UI subtracts the file-backed total whole, this daemon keeps shared memory in the figure, so a container holding tmpfs reads higher here than in the UI. That difference is intended, because this number decides whether to take memory away. The `/proc/stat` fallback without LXCFS `-l` does not agree with either, and the load-average estimate is not meant to.
 2. **Whether the two are measuring the same window.** The daemon samples per cycle; the web UI has its own averaging.
 3. **Cache, for memory.** See above.
 

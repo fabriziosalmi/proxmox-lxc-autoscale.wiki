@@ -1,75 +1,83 @@
 # Feature status
 
-The README lists what the daemon is meant to do. This page says what it does today, based on the open issues. It is maintained by hand, so check the [issue tracker](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues) if something here looks stale.
+The README lists what the daemon is meant to do. This page says what it does today. It is maintained by hand, so check the [issue tracker](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues) if something here looks stale.
 
-## Production ready
+Current release: **v2.0.3**.
 
-**Vertical scaling of CPU and memory.** The core loop: read usage, compare against thresholds, adjust cores and memory within limits. This is what the test suite covers and what the majority of closed reports concern.
+## If you are running v2.0.2, upgrade
 
-**Tiers**, host CPU and memory reservation, `ignore_lxc` exclusion, off-peak energy mode, notifications over SMTP, Gotify and Uptime Kuma, JSON metrics log, and the boost and revert mode all sit on that same path.
+v2.0.2 can shrink a container until the kernel kills a process inside it. The page-cache exclusion it introduced subtracted the whole file-backed total from `memory.stat`, and on cgroup v2 that total includes shared memory, which is swap-backed and cannot be reclaimed on a container with no swap.
 
-**Both backends**, CLI over `pct` and the Proxmox REST API, and all three execution modes: local, SSH, Docker.
+Measured on a 512 MB container holding 200 MB in `/dev/shm`: genuinely 39.9% full, reported as 0.41%, shrunk to its 256 MB floor, then `oom_kill 1` on the next ordinary allocation while the daemon still reported 0.79%. Fixed in v2.0.3 by subtracting only `file` minus `shmem`.
 
-## CPU core pinning: fixed on `main`, not yet in a release
+The workloads affected are ordinary: `/run` is tmpfs in every systemd container, and PostgreSQL's shared buffers are shared memory. If you cannot upgrade now, set `memory_exclude_cache: false`, which restores the pre-2.0.2 accounting in which containers never scale down. That is the opposite failure and the safe one.
 
-Between v2.0.2 and today, the three defects that made pinning unusable were all
-fixed and closed. If you are reading an older copy of this page, or the release
-notes for v2.0.2, that is where the "do not use it" advice came from.
+## Works
 
-| Issue | What was wrong | Status |
-| --- | --- | --- |
-| [#77](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/77) | No pin had ever been written. A symlink guard rejected the only path that exists, because `/etc/pve/lxc` is documented as a symlink to `/etc/pve/nodes/<node>/lxc/` | Closed, fixed in [#83](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/pull/83) |
-| [#75](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/75) | `p-cores` and `e-cores` were read from `topology/core_type`, an attribute the kernel does not create. On every host of every vendor `p-cores` resolved to all cores, which is no pin at all | Closed, fixed in [#76](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/pull/76) |
-| [#78](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/78) | Explicit ranges were syntax-checked but never validated against the host, so `31-0` or `0-999` went into the config and **stopped the container from starting** | Closed, fixed in [#85](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/pull/85) |
+**Vertical scaling of CPU and memory.** The core loop: read usage, compare against thresholds, adjust cores and memory within limits. Measured on Proxmox VE 9.1: a container saturated at one core, raised to three, went from 97% of one core to 200% of a core of real throughput. This is the feature that earns the project its place.
 
-**Which version you have decides whether this affects you.** The fixes are on
-`main` and are listed under `[Unreleased]` in the
-[changelog](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/CHANGELOG.md);
-the newest tagged release, v2.0.2, predates all three. The install script pulls
-from `main` by default (`LXC_AUTOSCALE_REF`, default `main`), so a fresh install
-today has them. An installation pinned to a tag does not.
+Two things to know about it. The reported CPU percentage is normalised by core count, so adding cores lowers the number without the workload changing. And a container cannot reach a `max_cores` that is not an exact number of increments away from where it is: the increment is discarded rather than clamped when it would overshoot, so a container at three with an increment of two never reaches a ceiling of four.
 
-### One thing to check even after upgrading
+**Tiers**, `ignore_lxc` exclusion, off-peak energy mode, notifications over SMTP, Gotify and Uptime Kuma, and the JSON metrics log all sit on that same path.
 
-A `cpuset` written by the old bug is still in the container config. The fix
-deliberately does not remove one: deleting an operator's cpuset because their
-configuration has a typo was judged worse than leaving it and saying so. So a
-container that was pinned to `0-31` by the `p-cores` defect stays pinned to
-`0-31` until a resolvable `cpu_pinning` value replaces it, or you clear it:
+**CPU core pinning**, since v2.0.3. See below for the one interaction that surprises people.
+
+## Works, with a caveat you must read
+
+### Pinning turns off CPU scaling for that tier
+
+Proxmox derives a container's affinity from `cores` **only when the configuration carries no explicit `cpuset` line**. Setting `cpu_pinning` writes one, so from the container's next start `cores` no longer controls anything, while the daemon goes on computing increments and logging "Increase Cores" for a value the hypervisor has stopped reading.
+
+Verified on PVE 9.1: `cores: 1` with a pin of `0-1` gave a container that reported two CPUs after a restart. Use `cpu_pinning` **or** CPU scaling on a given tier, not both.
+
+### `l3:0` and `numa:0` are usually not a restriction
+
+On a single-socket host with one L3 domain and one NUMA node, which is most machines, both resolve to every online CPU. No warning is emitted. Check the logged group line before assuming a pin is confining anything.
+
+### Boost mode
+
+It works, and a transient failure makes it permanent. The reconcile pass that runs at startup treats a `pct config` that returns nothing as "the container no longer exists" and drops the boost record, and a dropped record is never reverted: the elevated allocation silently becomes the new baseline. Verified by injection, with the container running and only that one command failing.
+
+### What `cpu_pinning` accepts
+
+`p-cores` and `e-cores` (hybrid Intel only, read from the perf PMU at `/sys/devices/cpu_core/cpus` and `cpu_atom/cpus`), `l3:N` for one L3 cache domain (a CCD on AMD), `numa:N` for one NUMA node, `all`, or an explicit range such as `0-7` or `0,2,4-6`. Explicit ranges are validated against the host's online CPUs since v2.0.3.
+
+### Clearing a pin written by the old bug
+
+Before v2.0.3, `p-cores` resolved to every core and wrote that. The fix does not remove an existing `cpuset`: deleting an operator's line because their configuration has a typo was judged worse than leaving it and saying so.
+
+`pct set` has **no** `--cpuset` option, so a stale pin is cleared by editing the file:
 
 ```bash
-grep -n 'cpuset' /etc/pve/lxc/*.conf     # what is actually set
-pct set <ctid> -cpuset ''                # clear one
+grep -n 'cpuset' /etc/pve/lxc/*.conf        # what is actually set
+# then delete the lxc.cgroup2.cpuset.cpus line from the container's .conf
 ```
 
-A `cpuset.cpus` line appearing after a `[snapshot-name]` header is inert and can
-be ignored.
+A `cpuset.cpus` line appearing after a `[snapshot-name]` header is inert and can be ignored.
 
-### What `cpu_pinning` accepts now
+## Documented but not implemented
 
-`p-cores` and `e-cores` (hybrid Intel only), `l3:N` for one L3 cache domain
-(a CCD on AMD), `numa:N` for one NUMA node, `all`, or an explicit range such as
-`0-7` or `0,2,4-6`. The `l3:N` and `numa:N` groups are new and work on any CPU
-vendor. The reference, including the difference between how `l3:N` and `numa:N`
-are numbered, is
-[the cpu-pinning guide](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/cpu-pinning).
+**The Proxmox REST API backend.** The configuration keys exist and validate, and the code is in the tree, but nothing in the running daemon imports it: every operation goes through `pct`. Setting `backend: api` changes no behaviour. This matters most in the security guide, which suggested the API backend as the way to run non-root; doing that today produces a daemon that cannot act at all. Tracked as [#56](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/56).
 
-Asking for a hybrid group on a host that has none now logs a warning naming the
-groups that host does have, instead of silently pinning to everything. The
-spurious `Command failed (rc=1)` once per cycle on non-hybrid hosts is gone with
-it.
+**Backup and `--rollback`.** The backup helper is reachable only from a function nothing calls, so no backup file is ever written and `--rollback` restores nothing while reporting success. Confirmed on a live node: after a run that resized a container, the configured backup directory did not exist. Tracked as [#88](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/88).
 
-## Experimental: horizontal scaling
+**Secret masking in logs.** The filter is attached to the root logger, and in Python a logger's filters do not apply to records propagated from child loggers. Every module here uses its own logger, so nearly all output bypasses it. Tracked as [#90](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/90).
 
-Container cloning is labelled experimental in the README, and the tracker shows why. Two defects found by inspection rather than by users, both fixed and closed, both the kind that produce a working-looking group:
+## Experimental, with verified defects: horizontal scaling
 
-- [#70](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/70): every clone received the **same static IP**, because the filter compared IP strings against container ids and therefore excluded nothing
-- [#71](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/71): the documented `min_instances` key was read as `min_containers` in code and silently discarded, so a group documented never to shrink below two had a floor of one
+Two defects found by inspection and fixed: [#70](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/70), every clone received the same static IP, and [#71](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/71), the documented `min_instances` key was read as `min_containers` and discarded.
 
-Treat it as a preview: pilot it, watch what it creates, and do not put it in front of anything that matters yet.
+What remains, verified on a live node rather than by reading:
+
+- **Group membership is lost on restart.** It lives in memory and is never persisted, so a restarted daemon does not know about the clones it created.
+- **It then retries a colliding id forever.** Not knowing the clone exists, it recomputes the next id, arrives at one already in use, and `pct clone` fails. The grace period is recorded only after a *successful* scale-out, so nothing throttles the retry: it fires every poll.
+- **Each failed attempt leaves an LVM snapshot.** The snapshot is taken before the clone and never removed on failure. Four accumulated in ninety seconds of retrying; at the default five-minute interval that is 288 per day on the source container, growing without bound, on thin-provisioned storage.
+- **Scale-in stops without destroying**, so ids are never released.
+
+Pilot it on a node you are watching, and check `pct listsnapshot <source>` after the first restart.
 
 ## In flight: autoscaling groups
 
-A larger redesign is being built in the open, tracked as ASG-1 to ASG-14 ([#56](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/56) to [#69](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/69)): a proper backend abstraction, node placement, instance lifecycle, health checks and readiness gates, replacement of unhealthy instances, and a controller loop. The design note is in [`docs/design/asg-horizontal-scaling.md`](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/design/asg-horizontal-scaling).
+A larger redesign tracked as ASG-1 to ASG-14 ([#56](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/56) to [#69](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/69)): a backend abstraction that is actually connected, node placement, instance lifecycle, health checks, replacement of unhealthy instances, and a controller loop whose state is reconciled from the cluster rather than held in memory. The design note is [`docs/design/asg-horizontal-scaling.md`](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/design/asg-horizontal-scaling).
 
 Nothing to configure yet. It is listed here so that "when will horizontal scaling be solid" has a visible answer.

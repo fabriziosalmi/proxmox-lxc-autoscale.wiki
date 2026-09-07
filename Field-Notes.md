@@ -48,7 +48,21 @@ unvalidated ranges that could stop a container from starting.
 The common shape is the one worth remembering: **the daemon reported success and
 nothing had happened**. If a tier setting appears to be accepted, confirm the
 effect on the host rather than the intent in the log. For pinning that is
-`grep -n 'cpuset' /etc/pve/lxc/*.conf`.
+`grep -n 'cpuset' /etc/pve/lxc/*.conf`, and the cgroup the container actually got
+is `cat /sys/fs/cgroup/lxc/<ctid>/cpuset.cpus.effective`.
+
+## The tier is pinned and its CPU scaling stopped working
+
+Not a bug in the daemon, an interaction with Proxmox, and it surprises everyone.
+PVE derives a container's affinity from `cores` **only when the configuration
+carries no explicit `cpuset` line**. Setting `cpu_pinning` writes one, so from the
+container's next start `cores` no longer controls anything. The daemon keeps
+computing increments and logging "Increase Cores" for a value the hypervisor has
+stopped reading.
+
+Verified on PVE 9.1: a container with `cores: 1` and a pin of `0-1` reported two
+CPUs to `nproc` after a restart. Use `cpu_pinning` **or** CPU scaling on a given
+tier, not both.
 
 ## The service does not start, or the timer is irregular
 

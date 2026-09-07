@@ -1,6 +1,6 @@
 # LXC AutoScale Wiki
 
-An async daemon that adjusts CPU and memory of Proxmox LXC containers from real-time usage, running locally, over SSH, or against the Proxmox REST API.
+An async daemon that adjusts CPU and memory of Proxmox LXC containers from real-time usage, running on the node or driving one over SSH.
 
 This wiki is the operational companion to the [documentation site](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/). The docs are the reference: installation, configuration, tiers, notifications, Docker, security. The wiki covers three things the reference cannot: which advertised features actually work right now, what went wrong for other people, and how the numbers this daemon acts on are measured.
 
