@@ -10,25 +10,58 @@ The README lists what the daemon is meant to do. This page says what it does tod
 
 **Both backends**, CLI over `pct` and the Proxmox REST API, and all three execution modes: local, SSH, Docker.
 
-## Currently broken: CPU core pinning
+## CPU core pinning: fixed on `main`, not yet in a release
 
-`cpu_pinning: p-cores` and `cpu_pinning: e-cores` are documented as an Intel hybrid feature. **Do not rely on them right now.** Three open issues:
+Between v2.0.2 and today, the three defects that made pinning unusable were all
+fixed and closed. If you are reading an older copy of this page, or the release
+notes for v2.0.2, that is where the "do not use it" advice came from.
 
-| Issue | What is wrong |
-| --- | --- |
-| [#77](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/77) | **No pin has ever been written.** A symlink guard rejects the only path that exists: Proxmox documents `/etc/pve/lxc` as a symlink to `/etc/pve/nodes/<node>/lxc/`, so the resolved path fails the `startswith("/etc/pve/lxc/")` check and every local write is refused as a symlink attack. Independent of the two below, and it affects even an explicit range |
-| [#75](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/75) | On AMD hosts the classification silently misfires: `p-cores` resolves to every core, `e-cores` is skipped without a log line. Core detection reads `topology/core_type`, which the kernel only creates for CPUs it marks as hybrid, in practice Intel 12th gen and newer |
-| [#78](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/78) | Explicit ranges are syntax-checked but never validated against the host. `"31-0"`, `"0-999"`, `"99"` and `"0,0,0,0"` are all written verbatim into the container config. **An invalid `cpuset.cpus` can stop the container from starting**, which is worse than no pinning |
+| Issue | What was wrong | Status |
+| --- | --- | --- |
+| [#77](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/77) | No pin had ever been written. A symlink guard rejected the only path that exists, because `/etc/pve/lxc` is documented as a symlink to `/etc/pve/nodes/<node>/lxc/` | Closed, fixed in [#83](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/pull/83) |
+| [#75](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/75) | `p-cores` and `e-cores` were read from `topology/core_type`, an attribute the kernel does not create. On every host of every vendor `p-cores` resolved to all cores, which is no pin at all | Closed, fixed in [#76](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/pull/76) |
+| [#78](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/78) | Explicit ranges were syntax-checked but never validated against the host, so `31-0` or `0-999` went into the config and **stopped the container from starting** | Closed, fixed in [#85](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/pull/85) |
 
-The shared theme is silence: a tier that looks correctly configured produces no pinning and, in most cases, no error. If you have `cpu_pinning` set in a tier today, assume it is not in effect, and be aware of [#78](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/78) before writing an explicit range by hand.
+**Which version you have decides whether this affects you.** The fixes are on
+`main` and are listed under `[Unreleased]` in the
+[changelog](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/blob/main/CHANGELOG.md);
+the newest tagged release, v2.0.2, predates all three. The install script pulls
+from `main` by default (`LXC_AUTOSCALE_REF`, default `main`), so a fresh install
+today has them. An installation pinned to a tag does not.
 
-Two practical notes. `Command failed (rc=1)` once per cycle on a non-Intel host is this and nothing else: the detection shell loop exits 1 when its glob matches nothing. And to check what was left behind on containers you had pinned, `grep -n 'cpuset' /etc/pve/lxc/*.conf`: a `cpuset.cpus` line appearing after a `[snapshot-name]` header is inert, and one fused onto the end of another key is [#77](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/77) case 3.
+### One thing to check even after upgrading
 
-The full advisory, including what to do now, is [discussion #81](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/discussions/81). [#76](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/pull/76) is open against [#75](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/75) and adds the L3 and NUMA groupings the kernel exposes on every host; the write path in [#77](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/77) has to be fixed before pinning can be trusted on any CPU, Intel included.
+A `cpuset` written by the old bug is still in the container config. The fix
+deliberately does not remove one: deleting an operator's cpuset because their
+configuration has a typo was judged worse than leaving it and saying so. So a
+container that was pinned to `0-31` by the `p-cores` defect stays pinned to
+`0-31` until a resolvable `cpu_pinning` value replaces it, or you clear it:
+
+```bash
+grep -n 'cpuset' /etc/pve/lxc/*.conf     # what is actually set
+pct set <ctid> -cpuset ''                # clear one
+```
+
+A `cpuset.cpus` line appearing after a `[snapshot-name]` header is inert and can
+be ignored.
+
+### What `cpu_pinning` accepts now
+
+`p-cores` and `e-cores` (hybrid Intel only), `l3:N` for one L3 cache domain
+(a CCD on AMD), `numa:N` for one NUMA node, `all`, or an explicit range such as
+`0-7` or `0,2,4-6`. The `l3:N` and `numa:N` groups are new and work on any CPU
+vendor. The reference, including the difference between how `l3:N` and `numa:N`
+are numbered, is
+[the cpu-pinning guide](https://fabriziosalmi.github.io/proxmox-lxc-autoscale/guide/cpu-pinning).
+
+Asking for a hybrid group on a host that has none now logs a warning naming the
+groups that host does have, instead of silently pinning to everything. The
+spurious `Command failed (rc=1)` once per cycle on non-hybrid hosts is gone with
+it.
 
 ## Experimental: horizontal scaling
 
-Container cloning is labelled experimental in the README, and the tracker shows why. Two defects found by inspection rather than by users, both fixed, both the kind that produce a working-looking group:
+Container cloning is labelled experimental in the README, and the tracker shows why. Two defects found by inspection rather than by users, both fixed and closed, both the kind that produce a working-looking group:
 
 - [#70](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/70): every clone received the **same static IP**, because the filter compared IP strings against container ids and therefore excluded nothing
 - [#71](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/71): the documented `min_instances` key was read as `min_containers` in code and silently discarded, so a group documented never to shrink below two had a floor of one

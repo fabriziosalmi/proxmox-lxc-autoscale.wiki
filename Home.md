@@ -12,7 +12,7 @@ This wiki is the operational companion to the [documentation site](https://fabri
 
 ## In this wiki
 
-- **[Feature status](Feature-Status)**: what is production-ready, what is experimental, and what is currently broken with an open issue against it. Read this before enabling anything beyond vertical scaling.
+- **[Feature status](Feature-Status)**: what is production-ready, what is experimental, and what was recently broken and is now fixed but only on `main`. Read this before enabling anything beyond vertical scaling.
 - **[How usage is measured](How-Usage-Is-Measured)**: cgroup accounting, the LXCFS fallback, and why the daemon's numbers can disagree with the Proxmox web UI. Most reports in this tracker start here.
 - **[Field notes](Field-Notes)**: closed reports, the cause each turned out to have, and what it means for you.
 - **[FAQ](FAQ)**: scope, the sibling projects, and what "experimental" means in practice.
@@ -23,4 +23,6 @@ This wiki is the operational companion to the [documentation site](https://fabri
 
 ## If you are installing today
 
-Vertical scaling of CPU and memory is the mature path: it is what the 370-test suite covers and what most of this tracker is about. Horizontal scaling is explicitly experimental, and **CPU pinning currently does not work**, see [Feature status](Feature-Status). Nothing stops you enabling them, but know which of the three you are on before you conclude the daemon is misbehaving.
+Vertical scaling of CPU and memory is the mature path: it is what the test suite covers and what most of this tracker is about. Horizontal scaling is still explicitly experimental.
+
+**CPU pinning worked in none of its forms until recently.** The three defects behind that are fixed and closed, but the fixes are on `main` and not in any tagged release yet, and a bad `cpuset` written by the old bug stays in the container config until you replace or clear it. If you have ever set `cpu_pinning`, read [Feature status](Feature-Status) before assuming either that it works or that it does not.

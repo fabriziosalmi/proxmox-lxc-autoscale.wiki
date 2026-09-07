@@ -2,7 +2,7 @@
 
 Closed reports from the [tracker](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues?q=is%3Aissue+is%3Aclosed), grouped by what you would actually observe. All are fixed: **check your version before debugging**, because most of these look like configuration errors and are not.
 
-For anything about wrong usage figures, read [How usage is measured](How-Usage-Is-Measured) first. For features that are broken right now, see [Feature status](Feature-Status).
+For anything about wrong usage figures, read [How usage is measured](How-Usage-Is-Measured) first. For what is mature and what is not, see [Feature status](Feature-Status).
 
 ## Containers never scale down
 
@@ -33,6 +33,22 @@ This family has a modern relative worth knowing about: in horizontal scaling, a 
 ## Every container jumps to 100% CPU on each cycle
 
 Observed at every five-minute run, with all containers pinned at 100%. Reported in [#23](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/23), a measurement artefact rather than real load, but one the daemon would have acted on.
+
+## `cpu_pinning` is set in a tier and nothing is pinned
+
+Or worse, the container is pinned to every core, which looks like a pin and is
+not one. Three separate defects, all closed:
+[#77](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/77) refused
+every write as a symlink attack,
+[#75](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/75) read a
+sysfs attribute that does not exist, and
+[#78](https://github.com/fabriziosalmi/proxmox-lxc-autoscale/issues/78) wrote
+unvalidated ranges that could stop a container from starting.
+
+The common shape is the one worth remembering: **the daemon reported success and
+nothing had happened**. If a tier setting appears to be accepted, confirm the
+effect on the host rather than the intent in the log. For pinning that is
+`grep -n 'cpuset' /etc/pve/lxc/*.conf`.
 
 ## The service does not start, or the timer is irregular
 

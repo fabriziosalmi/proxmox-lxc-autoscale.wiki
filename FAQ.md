@@ -18,7 +18,9 @@ Partly. The API backend supports a Proxmox token, and the Docker image can run a
 
 ### Is CPU pinning usable?
 
-Not at the moment. Three open issues, and the failure is silent rather than loud: see [Feature status](Feature-Status). If you have it set in a tier, assume no pinning is in effect.
+Yes, on `main`. It was not until recently: three defects meant that no pin was ever written, that `p-cores` resolved to every core on every host, and that an invalid explicit range could stop a container from starting. All three are fixed and closed, and `l3:N` and `numa:N` groups were added for non-hybrid CPUs.
+
+Two caveats. The fixes are not in a tagged release yet, so an installation pinned to v2.0.2 still has them; and a `cpuset` written by the old bug stays in the container config until it is replaced or cleared by hand. Both are covered in [Feature status](Feature-Status).
 
 ### What does "experimental" mean for horizontal scaling?
 

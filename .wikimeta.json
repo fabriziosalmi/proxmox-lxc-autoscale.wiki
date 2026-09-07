@@ -1,0 +1,6 @@
+{
+  "source_repo": "fabriziosalmi/proxmox-lxc-autoscale",
+  "revised_against": "41e5253deb5bd675425d45ff0436de5eea4cdbec",
+  "revised_on": "2026-09-07",
+  "notes": "CPU pinning status re-checked against the closed issues #75, #77, #78 and against apply_cpu_pinning, _container_conf_path, _validated_cpu_range and _TOPOLOGY_PROBE in lxc_autoscale/lxc_utils.py. install.sh defaults to LXC_AUTOSCALE_REF=main, which is why the release nuance matters. The measurement and field-notes pages were not re-derived from code this pass."
+}
